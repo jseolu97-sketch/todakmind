@@ -150,12 +150,11 @@ input[type=range].temp::-moz-range-thumb{width:28px;height:28px;border-radius:50
 .steam i:nth-child(2){animation-delay:.5s} .steam i:nth-child(3){animation-delay:1s}
 @keyframes steam{0%{opacity:0;transform:translateY(12px) scaleX(1)}40%{opacity:1}100%{opacity:0;transform:translateY(-10px) scaleX(-1)}}
 .steam.off{display:none}
-.bite-mark{position:absolute;border-radius:50%;background:#fff;transform:translate(-50%,-50%) scale(0);animation:biteIn .25s forwards;z-index:2}
-@keyframes biteIn{to{transform:translate(-50%,-50%) scale(1)}}
-.crumbs{position:absolute;inset:0;display:none}
-.dish.eaten .crumbs{display:block}
-.crumbs i{position:absolute;width:9px;height:9px;border-radius:50%;background:#c9a37a}
-.crumbs i:nth-child(1){left:40%;top:52%} .crumbs i:nth-child(2){left:58%;top:45%} .crumbs i:nth-child(3){left:52%;top:62%}
+/* 먹을 때 튀는 부스러기 (접시 밖으로도 튀도록 접시 위에 겹친 층) */
+.crumb-fx{position:absolute;top:30px;left:50%;transform:translateX(-50%);width:min(220px,100%);aspect-ratio:1;pointer-events:none;z-index:4}
+.crumb-fx i{position:absolute;width:8px;height:7px;margin:-4px 0 0 -4px;border:1.5px solid rgba(74,44,29,.55);border-radius:45% 55% 50% 40%;
+  animation:crumb .85s cubic-bezier(.2,.7,.4,1) forwards}
+@keyframes crumb{0%{transform:translate(0,0) scale(var(--s,1)) rotate(0)}60%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(var(--s,1)) rotate(220deg);opacity:0}}
 .dish-wrap .sfx{top:40%;left:58%}
 .stamps{display:flex;flex-direction:column;gap:8px}
 .stamps-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
@@ -182,13 +181,6 @@ input[type=range].temp::-moz-range-thumb{width:28px;height:28px;border-radius:50
 .tear-wrap.go .l{transform:translate(calc(var(--dx,0px) + 20%),var(--dy,60vh)) rotate(-35deg) scale(.15);opacity:0}
 .tear-wrap.go .r{transform:translate(calc(var(--dx,0px) - 20%),var(--dy,60vh)) rotate(35deg) scale(.15);opacity:0}
 
-/* 4컷 */
-.comic{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.panel{position:relative;background:#fff;border:4px solid var(--line);border-radius:8px;aspect-ratio:3/4;overflow:hidden;display:flex;flex-direction:column;max-width:100%}
-.panel .n{position:absolute;top:6px;left:6px;font-family:var(--pix);font-size:13px;background:var(--yellow);border:2px solid var(--line);border-radius:6px;padding:0 6px;z-index:1}
-.panel .say{margin:26px 8px 0;background:var(--cream);border:3px solid var(--line);border-radius:14px;padding:6px 8px;font-family:var(--hand);font-size:16px;line-height:1.25;word-break:keep-all;max-height:52%;overflow:hidden}
-.panel img{margin-top:auto;width:72%;align-self:center;border-top-left-radius:40%;border-top-right-radius:40%}
-.feedback li{margin-bottom:4px}
 
 /* 회전식당 */
 .belt{position:relative;overflow:hidden;height:150px;background:#b9a48c;border:4px solid var(--line);border-radius:18px;box-shadow:0 6px 0 var(--line)}
@@ -199,8 +191,9 @@ input[type=range].temp::-moz-range-thumb{width:28px;height:28px;border-radius:50
 .plate{width:118px;height:118px;border-radius:50%;background:#fff;border:4px solid var(--line);padding:6px;cursor:pointer;box-shadow:0 5px 0 var(--line)}
 .plate img{width:100%;height:100%;object-fit:contain;border-radius:50%}
 .dish{position:relative;width:220px;max-width:100%;aspect-ratio:1;margin:0 auto;border-radius:50%;background:#fff;border:4px solid var(--line);overflow:hidden}
-.dish img{width:100%;height:100%;object-fit:cover;transition:transform .5s,opacity .5s}
-.dish.eaten img{transform:scale(.2) rotate(30deg);opacity:0}
+.dish .dish-layer{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#dish-canvas{transition:opacity .7s ease-in}
+.dish.eaten #dish-canvas{opacity:0}
 .topping-tag{position:absolute;font-family:var(--hand);font-size:15px;background:var(--yellow);border:2px solid var(--line);border-radius:10px;padding:0 6px;white-space:nowrap}
 .chips{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .chip{justify-content:flex-start;gap:6px;padding:6px 10px;min-height:44px}
@@ -212,8 +205,8 @@ input[type=range].temp::-moz-range-thumb{width:28px;height:28px;border-radius:50
 .dish .topping-img.in-soup{-webkit-mask-image:linear-gradient(to bottom,#000 70%,rgba(0,0,0,.25) 100%);mask-image:linear-gradient(to bottom,#000 70%,rgba(0,0,0,.25) 100%)}
 @keyframes topDrop{0%{opacity:0;transform:translateY(-70%) rotate(var(--r,0deg)) scale(1.08)}65%{opacity:1;transform:translateY(5%) rotate(var(--r,0deg)) scale(1.04,.92)}100%{opacity:1;transform:rotate(var(--r,0deg))}}
 .chip[aria-pressed=true]{background:var(--yellow)}
-.bite{animation:bite .25s 3}
-@keyframes bite{50%{transform:scale(.93)}}
+.bite{animation:bite .32s}
+@keyframes bite{25%{transform:scale(.95) rotate(-2deg)}55%{transform:scale(1.02) rotate(1.5deg)}100%{transform:none}}
 
 .prop{position:absolute;width:24%;mix-blend-mode:multiply;transition:transform .4s}
 .prop.pop{animation:pop .5s}
@@ -301,7 +294,6 @@ input[type=range].temp::-moz-range-thumb{width:28px;height:28px;border-radius:50
     <div class="menu">
       <button class="btn card" data-go="counsel"><img data-img="iconTalk" alt=""><span class="t"><strong>얘기 좀 들어줘</strong><small>상담소. 방을 골라 고민을 털어놓아요.</small></span></button>
       <button class="btn card" data-go="trash"><img data-img="iconTrash" alt=""><span class="t"><strong>마음 쓰레기통</strong><small>다 쓰고 구기고, 날리고, 찢어 버려요. 저장 안 돼요.</small></span></button>
-      <button class="btn card" data-go="comic"><img data-img="iconShop" alt=""><span class="t"><strong>오늘을 4컷으로</strong><small>털어놓은 이야기를 만화로 정리하고, 하고 싶던 말을 연습해요.</small></span></button>
       <button class="btn card" data-go="food"><img data-img="iconBowl" alt=""><span class="t"><strong>회전식당</strong><small>따뜻한 음식 한 그릇이면 마음 온도가 1도 내려가요.</small></span></button>
     </div>
     <button class="btn lav wide" id="go-exit">동네 나가기</button>
@@ -351,38 +343,6 @@ input[type=range].temp::-moz-range-thumb{width:28px;height:28px;border-radius:50
     </div>
   </section>
 
-  <!-- 4컷 + 말 연습 -->
-  <section class="screen" id="s-comic" hidden>
-    <div class="hud sub"></div>
-    <div class="talk">
-      <div class="portrait"><img id="comic-face" data-img="smile" alt="토닥이"></div>
-      <div class="bubble" id="b-comic"></div>
-    </div>
-    <div class="box" id="comic-need" hidden style="display:flex;flex-direction:column;gap:10px">
-      <label for="comic-text">오늘 어떤 일이 있었어?</label>
-      <textarea id="comic-text" maxlength="400"></textarea>
-      <button class="btn yellow" id="make-comic">4컷으로 만들기</button>
-    </div>
-    <div class="box" id="comic-box" hidden style="display:flex;flex-direction:column;gap:12px">
-      <div class="comic" id="comic"></div>
-      <div class="col">
-        <button class="btn mint" id="save-comic">4컷 이미지로 저장</button>
-        <button class="btn yellow" id="start-practice">하고 싶었던 말 연습하기</button>
-      </div>
-    </div>
-    <div class="box" id="practice" hidden style="display:flex;flex-direction:column;gap:12px">
-      <h2 id="practice-title"></h2>
-      <p class="muted" id="practice-help"></p>
-      <div class="chatlog" id="practice-log"></div>
-      <div id="practice-input" style="display:flex;flex-direction:column;gap:10px">
-        <label for="practice-text" class="muted" id="practice-turn"></label>
-        <textarea id="practice-text" maxlength="300"></textarea>
-        <button class="btn yellow" id="send-practice">말하기</button>
-      </div>
-      <div id="practice-feedback" hidden class="notice" style="background:var(--cream)"></div>
-    </div>
-  </section>
-
   <!-- 회전식당 -->
   <section class="screen" id="s-food" hidden>
     <div class="hud sub"></div>
@@ -395,7 +355,12 @@ input[type=range].temp::-moz-range-thumb{width:28px;height:28px;border-radius:50
       <h2 id="food-name" style="text-align:center"></h2>
       <div class="dish-wrap">
         <div class="steam" id="steam" aria-hidden="true"><i></i><i></i><i></i></div>
-        <div class="dish" id="dish"><img id="dish-img" alt=""><div class="crumbs" aria-hidden="true"><i></i><i></i><i></i></div></div>
+        <div class="dish" id="dish">
+          <img id="dish-empty" class="dish-layer" alt="">
+          <img id="dish-img" class="dish-layer" alt="">
+          <canvas id="dish-canvas" class="dish-layer" hidden aria-hidden="true"></canvas>
+        </div>
+        <div class="crumb-fx" id="crumb-fx" aria-hidden="true"></div>
         <span class="sfx" id="eat-sfx" aria-hidden="true"></span>
       </div>
       <p class="muted" style="text-align:center" id="eat-help">토핑을 얹어 봐</p>
@@ -476,10 +441,11 @@ input[type=range].temp::-moz-range-thumb{width:28px;height:28px;border-radius:50
 const IMG = {
   smile:'assets/todak-smile.webp', listen:'assets/todak-listen.webp', teary:'assets/todak-teary.webp', hug:'assets/todak-hug.webp',
   town:'assets/town-bg.webp',
-  iconTalk:'assets/icon-talk.webp', iconTrash:'assets/icon-trash.webp', iconBowl:'assets/icon-bowl.webp', iconShop:'assets/icon-shop.webp',
+  iconTalk:'assets/icon-talk.webp', iconTrash:'assets/icon-trash.webp', iconBowl:'assets/icon-bowl.webp',
   tteokbokki:'assets/food-tteokbokki.webp', malatang:'assets/food-malatang.webp', hotteok:'assets/food-hotteok.webp',
   top_cheese:'assets/top-cheese.webp', top_ramen:'assets/top-ramen.webp', top_mandu:'assets/top-mandu.webp', top_sausage:'assets/top-sausage.webp',
   top_bunmoja:'assets/top-bunmoja.webp', top_sprouts:'assets/top-sprouts.webp', top_quail:'assets/top-quail.webp', top_crab:'assets/top-crab.webp',
+  empty_tteokbokki:'assets/empty-tteokbokki.webp', empty_malatang:'assets/empty-malatang.webp', empty_hotteok:'assets/empty-hotteok.webp',
   top_icecream:'assets/top-icecream.webp', top_strawberry:'assets/top-strawberry.webp', top_cream:'assets/top-cream.webp', top_choco:'assets/top-choco.webp',
   attentive:'assets/todak-attentive.webp', earmuff:'assets/todak-earmuff.webp', chef:'assets/todak-chef.webp', canClosed:'assets/can-closed.webp', canOpen:'assets/can-open.webp',
 };
@@ -488,8 +454,8 @@ const $$ = (s, r=document) => [...r.querySelectorAll(s)];
 $$('[data-img]').forEach(el => el.src = IMG[el.dataset.img]);
 
 /* ───────── 상태 (메모리에만, 저장 안 함) ───────── */
-const fresh = () => ({ role:null, tempIn:5, temp:5, stories:[], replies:[], chat:[], emotion:null, topic:null, room:null, comic:null, suggested:false,
-  stats:{ talks:0, dumped:0, plates:0, practice:0 } });
+const fresh = () => ({ role:null, tempIn:5, temp:5, stories:[], replies:[], chat:[], emotion:null, topic:null, room:null, suggested:false,
+  stats:{ talks:0, dumped:0, plates:0 } });
 let S = fresh();
 const P = () => S.role === 'parent';
 
@@ -726,7 +692,7 @@ function fx(portrait, kind){
   $$('svg', box).forEach((s, i) => { s.style.left = FXPOS[kind][i][0] + '%'; s.style.top = FXPOS[kind][i][1] + '%'; });
   portrait.append(box);
 }
-$$('[data-go]').forEach(b => b.onclick = () => ({counsel:openCounsel, trash:openTrash, comic:openComic, food:openFood})[b.dataset.go]());
+$$('[data-go]').forEach(b => b.onclick = () => ({counsel:openCounsel, trash:openTrash, food:openFood})[b.dataset.go]());
 
 /* ───────── 1. 상담소 ───────── */
 const ROOMS = { comfort:'위로의 방', empathy:'공감의 방', side:'같이 편들어 주는 방' };
@@ -896,183 +862,7 @@ $$('[data-dump]').forEach(b => b.onclick = () => {
   }, kind === 'tear' ? 1350 : 1100);
 });
 
-/* ───────── 3. 오늘을 4컷으로 + 말 연습 ───────── */
-const cut = (t, n) => t.length > n ? t.slice(0, n) + '…' : t;
-const firstSentence = t => { const ss = t.match(/[^.!?]+[.!?]?/g) || [t]; let o = ''; for (const x of ss) { o += x; if (o.trim().length >= 16) break; } return o.trim(); };
-function openComic(){
-  show('comic'); face('#comic-face','smile');
-  $('#practice').hidden = true;
-  if (!S.stories.length) {
-    $('#comic-need').hidden = false; $('#comic-box').hidden = true;
-    $('#comic-text').placeholder = P() ? '예) 아침에 등교 준비로 아이와 언성을 높였어요.' : '예) 단톡방에서 나만 빼고 약속을 잡았어.';
-    say('#b-comic', P() ? '아직 들려주신 이야기가 없네요. 오늘 있었던 일을 짧게 써 주실래요?' : '아직 들은 얘기가 없네. 오늘 있었던 일 짧게 써 줄래?');
-  } else buildComic();
-}
-$('#make-comic').onclick = () => {
-  const t = $('#comic-text').value.trim(); if (!t) return;
-  if (guard(t)) return;
-  S.stories.push(t); $('#comic-text').value = '';
-  S.room = S.room || 'empathy'; const r = reply(t); S.replies.push(r.text);
-  buildComic();
-};
-async function buildComic(){
-  $('#comic-need').hidden = true; $('#comic-box').hidden = false;
-  const story = S.stories[S.stories.length-1];
-  const e = S.emotion || readEmo(story);
-  const rep = firstSentence(S.replies[S.replies.length-1] || (P() ? '많이 애쓰셨어요.' : '많이 애썼어.'));
-  let lines = [
-    '있잖아… ' + cut(story, 46),
-    P() ? `그때 제 마음은 '${e.name}'이었어요.` : `그때 내 마음은 '${e.name}'이었어.`,
-    '토닥이: ' + cut(rep, 44),
-    P() ? '토닥이: 그 마음, 직접 말해 볼까요?' : '토닥이: 그 마음, 직접 말해 볼까?',
-  ];
-  const key = S.stories.length;
-  if (S.comic && S.comic.key === key) lines = S.comic.lines;
-  else if (AI) {
-    $('#start-practice').disabled = true; $('#comic').innerHTML = '';
-    say('#b-comic', P() ? '오늘 이야기를 만화로 그리는 중이에요…' : '오늘 얘기 만화로 그리는 중…');
-    try {
-      const j = await askAIJson(`${persona()}
-아래는 사용자가 오늘 털어놓은 이야기야. 이걸 4컷 만화 말풍선으로 정리해. 사용자가 말하지 않은 내용은 넣지 마.
-JSON만 답해: {"panels":["1컷: 무슨 일이 있었는지, 사용자 목소리로 40자 이내","2컷: 그때 사용자의 마음, 사용자 목소리로 30자 이내","3컷: 토닥이의 위로 한마디, 30자 이내","4컷: 하고 싶었던 말을 연습해 보자는 토닥이의 말, 30자 이내"]}
-1, 2컷은 ${P() ? '학부모의 존댓말' : '중학생의 반말'}로, 3, 4컷은 토닥이 말투로 써.
-
-이야기:
-${S.stories.slice(-4).join('\n')}`);
-      const ps = j && Array.isArray(j.panels) ? j.panels.filter(x => typeof x === 'string' && x.trim()) : [];
-      if (ps.length >= 4) lines = [cut(ps[0], 50), cut(ps[1], 40), '토닥이: ' + cut(ps[2].replace(/^토닥이\s*:\s*/,''), 40), '토닥이: ' + cut(ps[3].replace(/^토닥이\s*:\s*/,''), 40)];
-    } catch (err) { aiFail(err); }
-    $('#start-practice').disabled = false;
-  }
-  S.comic = { key, lines };
-  const panels = [['listen', lines[0]], ['teary', lines[1]], ['hug', lines[2]], ['smile', lines[3]]];
-  $('#comic').innerHTML = '';
-  panels.forEach(([img, text], i) => {
-    const d = document.createElement('div'); d.className = 'panel';
-    d.innerHTML = `<span class="n">${i+1}</span><p class="say"></p><img alt="">`;
-    $('.say', d).textContent = text; $('img', d).src = IMG[img];
-    $('#comic').append(d);
-  });
-  say('#b-comic', P() ? '오늘 이야기를 4컷으로 정리해 봤어요. 마지막 칸처럼, 하고 싶던 말을 연습해 볼까요?' : '오늘 이야기를 4컷으로 정리했어. 하고 싶던 말, 연습해 볼래?');
-}
-
-// 말 연습: 부모 → 토닥이가 자녀 역할, 학생 → 토닥이가 부모 역할
-const LINES = {
-  child: {
-    open: { grades:'아 또 성적 얘기야? 나도 알아서 할게.', phone:'잠깐만, 이거 한 판만 하고.', friend:'친구 얘기는 하기 싫은데…', academy:'학원 얘기면 나중에 해.', any:'왜? 나 지금 좀 피곤한데.' },
-    soft: ['…응. 그렇게 말하니까 좀 들을 만하네. 사실 나도 할 말 있었어.', '나도 요즘 좀 힘들었어. 말 안 해서 몰랐을 수도 있겠다.', '알겠어. 다음엔 나도 먼저 얘기해 볼게. 고마워.'],
-    hard: ['맨날 그 얘기잖아. 나도 듣기 싫어.', '…그래서 어쩌라고. 아 몰라.', '…그래도 다시 말 걸어 준 건 좀 낫긴 해.'],
-  },
-  parent: {
-    open: { grades:'성적표 봤어. 이번엔 왜 이렇게 떨어진 거니?', phone:'또 핸드폰이니? 하루에 몇 시간을 보는 거야.', friend:'요즘 친구들이랑은 괜찮니?', academy:'숙제는 다 했어? 학원 선생님한테 연락 왔더라.', any:'무슨 할 말 있니? 나 지금 좀 바쁜데.' },
-    soft: ['…그랬구나. 네가 그렇게 느낀 줄 몰랐어. 조금 더 말해 줄래?', '사실 나도 걱정돼서 그랬어. 네 마음부터 물어볼 걸 그랬다.', '말해 줘서 고마워. 앞으로는 우리 이렇게 얘기해 보자.'],
-    hard: ['그렇게 말하면 나도 속상하지. 뭐가 그렇게 싫었는데?', '…알았어. 그럼 네가 바라는 게 뭔지 말해 줄래?', '오늘은 서로 좀 지쳤나 보다. 그래도 말해 줘서 고마워.'],
-  },
-};
-let PR = null;
-$('#start-practice').onclick = () => {
-  const who = P() ? 'child' : 'parent';
-  const tp = (S.topic && S.topic.id) || 'any';
-  PR = { who, turn:0, log:[], tally:{ i:0, feel:0, ask:0, blame:0 } };
-  $('#practice').hidden = false; $('#practice-feedback').hidden = true; $('#practice-input').hidden = false;
-  $('#practice-log').innerHTML = '';
-  $('#practice-title').textContent = P() ? '토닥이가 자녀 역할을 할게요' : '토닥이가 엄마·아빠 역할을 할게';
-  $('#practice-help').textContent = P()
-    ? '"나는 ~해서 ~한 마음이었어"처럼 내 마음을 먼저 말해 보세요. 세 번 주고받아요.'
-    : '"나는 ~해서 ~한 마음이었어"처럼 내 마음을 먼저 말해 봐. 세 번 주고받을 거야.';
-  const open = LINES[who].open[tp] || LINES[who].open.any;
-  PR.log.push({ who:'them', text:open });
-  addLine(open, 'them');
-  updateTurn();
-  $('#practice').scrollIntoView({ behavior:'smooth', block:'start' });
-  face('#comic-face','attentive');
-  say('#b-comic', P() ? '연습이니까 틀려도 괜찮아요. 천천히 해 봐요.' : '연습이니까 틀려도 괜찮아. 천천히 해 봐.');
-};
-function addLine(text, who){
-  const d = document.createElement('div');
-  if (who === 'me') { d.className = 'mine'; d.textContent = text; }
-  else { d.className = 'talk'; d.innerHTML = `<div class="portrait" style="width:64px;height:64px;border-width:3px;box-shadow:0 3px 0 var(--line)"><img alt="토닥이"></div><div class="bubble" style="font-size:19px"></div>`;
-    $('img', d).src = IMG[PR && PR.turn >= 2 ? 'smile' : 'listen']; }
-  $('#practice-log').append(d);
-  if (who !== 'me') say($('.bubble', d), text);
-}
-function updateTurn(){ $('#practice-turn').textContent = `내 차례 (${PR.turn+1}/3)`; $('#practice-text').placeholder = P() ? '예) 엄마는 네가 대답이 없어서 서운했어. 잠깐이라도 얘기해 줬으면 좋겠어.' : '예) 나도 열심히 했는데 한숨 쉬니까 속상했어. 수고했다고 한마디 해 주면 좋겠어.'; }
-const roleName = who => who === 'child' ? '중학생 자녀' : '중학생의 엄마나 아빠';
-$('#send-practice').onclick = async () => {
-  const t = $('#practice-text').value.trim(); if (!t || !PR) return;
-  if (guard(t)) return;
-  $('#practice-text').value = '';
-  addLine(t, 'me'); PR.log.push({ who:'me', text:t });
-  const sc = { i:/(나는|내가|나도|저는|제가|엄마는|아빠는|엄마도|아빠도)/.test(t), feel:/(속상|서운|걱정|힘들|슬|화가|미안|고마|불안|외로|무서|답답|섭섭|기뻤|좋았)/.test(t),
-    ask:/(했으면|해 줘|해줘|해 줄래|해줄래|주면 좋|좋겠|싶어|싶었|하자|볼래)/.test(t), blame:/(맨날|항상|왜 너|넌 왜|너는 왜|도대체|대체 왜|짜증나|한심|그러니까 네가)/.test(t) };
-  Object.keys(sc).forEach(k => sc[k] && PR.tally[k]++);
-  const good = (sc.i || sc.feel || sc.ask) && !sc.blame;
-  const L = LINES[PR.who];
-  let line = (good ? L.soft : L.hard)[PR.turn];
-  const sendBtn = $('#send-practice'); sendBtn.disabled = true;
-  if (AI) {
-    try {
-      const hist = PR.log.map(c => (c.who === 'me' ? '사용자: ' : '상대: ') + c.text).join('\n');
-      const p = parseTagged(await askAI(`말 연습 역할극이야. 너(토닥이)는 지금 ${roleName(PR.who)} 역할을 연기해. 사용자는 ${P() ? '학부모' : '중학생'}이고, 하고 싶었던 말을 연습하는 중이야.
-- 실제 ${roleName(PR.who)}처럼 ${PR.who === 'child' ? '반말' : '자녀에게 하는 반말'}로 1~2문장만 말해. 이모지, 마크다운 금지.
-- 사용자가 "나는 ~했어"처럼 자기 마음을 말하거나 부드럽게 부탁하면 조금씩 마음을 열어. 비난하거나 몰아붙이면 살짝 방어적으로 반응하되, 상처 주는 말이나 욕은 하지 마.
-- 지금은 ${PR.turn + 1}번째 주고받기야(모두 3번). 3번째면 대화를 따뜻하게 마무리하는 쪽으로 말해.
-- 사용자가 자해나 자살, 폭력을 말하면 대사 대신 #위험 한 줄만 써.
-배경 이야기: ${cut(S.stories.slice(-2).join(' '), 300) || '(없음)'}
-
-지금까지 대화:
-${hist}
-
-상대의 다음 대사만:`));
-      if (p.danger) { sendBtn.disabled = false; stopForSafety(); return; }
-      if (p.text) line = p.text.replace(/^상대\s*:\s*/,'');
-    } catch (e) { aiFail(e); }
-  }
-  sendBtn.disabled = false;
-  PR.log.push({ who:'them', text:line });
-  PR.turn++;
-  addLine(line, 'them');
-  if (PR.turn >= 3) { $('#practice-input').hidden = true; setTimeout(feedback, 1800); }
-  else updateTurn();
-};
-async function feedback(){
-  if (!PR) return;
-  if (AI) {
-    try {
-      const mine = PR.log.filter(c => c.who === 'me').map((c, i) => `${i+1}. ${c.text}`).join('\n');
-      const j = await askAIJson(`${persona()}
-사용자가 ${roleName(PR.who)}에게 하고 싶은 말을 세 번 연습했어. 사용자가 실제로 쓴 문장만 보고 짧은 피드백을 줘. 비난 없이 따뜻하게.
-JSON만 답해: {"good":["잘한 점, 30자 안팎", "잘한 점 하나 더(없으면 생략)"],"tip":"다음에 해 볼 한 가지, 40자 안팎"}
-
-사용자가 쓴 말:
-${mine}`);
-      const good = j && Array.isArray(j.good) ? j.good.filter(x => typeof x === 'string' && x.trim()).slice(0, 2) : [];
-      if (good.length && typeof j.tip === 'string') { showFeedback(good, [j.tip]); return; }
-    } catch (e) { aiFail(e); }
-  }
-  ruleFeedback();
-}
-function showFeedback(good, tip){
-  const fb = $('#practice-feedback'); fb.hidden = false;
-  fb.innerHTML = `<strong>토닥이의 짧은 피드백</strong><ul class="feedback" style="margin:6px 0 0;padding-left:20px"></ul>`;
-  [...good.map(g => '잘한 점: ' + g), ...tip.slice(0,1).map(t => '한 가지 팁: ' + t)].forEach(x => { const li = document.createElement('li'); li.textContent = x; $('ul', fb).append(li); });
-  face('#comic-face','hug');
-  say('#b-comic', P() ? '연습 잘하셨어요. 실제로 말할 땐 오늘의 첫 문장만 기억해도 충분해요.' : '연습 잘했어! 실제로 말할 땐 오늘 첫 문장만 기억해도 충분해.');
-  S.stats.practice++; PR = null;
-}
-function ruleFeedback(){
-  const T = PR.tally, good = [], tip = [];
-  if (T.i) good.push(P() ? '"나는"으로 시작해서 내 마음을 먼저 꺼냈어요.' : '"나는"으로 시작해서 네 마음을 먼저 꺼냈어.');
-  if (T.feel) good.push(P() ? '속상함, 서운함 같은 감정 단어를 썼어요.' : '속상함, 서운함 같은 감정 단어를 썼어.');
-  if (T.ask) good.push(P() ? '바라는 것을 부드럽게 부탁했어요.' : '바라는 걸 부드럽게 부탁했어.');
-  if (T.blame) tip.push(P() ? '"맨날", "왜 너는" 같은 말은 상대를 방어하게 만들어요. "나는 ~했어"로 바꿔 보세요.' : '"맨날", "왜 그래" 같은 말은 상대가 방어하게 만들어. "나는 ~했어"로 바꿔 봐.');
-  if (!T.feel) tip.push(P() ? '다음엔 "서운했어", "걱정됐어"처럼 감정을 한 단어로 붙여 보세요.' : '다음엔 "서운했어", "걱정됐어"처럼 감정을 한 단어로 붙여 봐.');
-  if (!T.ask) tip.push(P() ? '마지막에 "~해 주면 좋겠어"로 바라는 것을 말해 보세요.' : '마지막에 "~해 주면 좋겠어"로 바라는 걸 말해 봐.');
-  if (!good.length) good.push(P() ? '어려운 대화를 끝까지 이어 갔어요. 그것만으로도 큰 한 걸음이에요.' : '어려운 대화를 끝까지 이어 갔어. 그것만으로도 큰 한 걸음이야.');
-  showFeedback(good, tip);
-}
-
-/* ───────── 4. 회전식당 ───────── */
+/* ───────── 3. 회전식당 ───────── */
 const FOOD = {
   // 토핑은 음식 그림에 원래 없는 재료만 (이름, 그림 파일)
   tteokbokki:{ name:'떡볶이', tops:[['모차렐라 치즈','cheese'], ['라면사리','ramen'], ['군만두','mandu'], ['비엔나소시지','sausage']] },
@@ -1086,8 +876,79 @@ const TOPPOS = {
   malatang:  [[44,45,30,-8], [61,41,27,10], [37,56,22,6],  [63,56,27,-14]],   // 국물 면 위
   hotteok:   [[50,29,29,0],  [67,34,23,14], [35,36,23,-10],[52,48,22,0]],    // 호떡 위, 초코칩은 시럽 위
 };
-const BITES = [[66,46,22],[34,48,22],[64,64,24],[36,66,24],[50,56,42]]; // [x%, y%, 크기%] 음식 가운데 쪽
+// 한 입 자리 [x%, y%, 반지름%] — 음식이 있는 곳 가장자리부터 안쪽으로. 마지막 입에 남은 음식이 사라져요.
+const BITES = {   // 소스 위(떡볶이), 국물 면 위(마라탕), 호떡 위에서만
+  tteokbokki:[[36,47,11],[64,43,11],[58,64,11],[41,63,11],[50,52,15]],
+  malatang:  [[35,45,10],[64,42,10],[56,55,10],[42,55,10],[50,48,13]],
+  hotteok:   [[33,31,11],[67,29,11],[50,17,10],[44,43,11],[53,32,15]],
+};
+const BITE_N = 5;
+const SAUCE = { tteokbokki:'#e2705c', malatang:'#d65a3f', hotteok:null };   // 먹은 자리에 남는 소스·국물 색 (호떡은 빈 종이)
 const SFX_EAT = ['냠!', '오물오물', '냠냠!', '쩝쩝', '꿀꺽!'];
+
+/* 실감 나게 먹기: 음식+토핑을 캔버스에 그리고, 한 입마다 이빨 자국 모양으로 지워서 아래 빈 그릇이 드러나게 */
+let eatCtx = null;
+function startEating(k){
+  const d = $('#dish'), cv = $('#dish-canvas');
+  const W = Math.round(d.clientWidth * 2);
+  cv.width = cv.height = W;
+  const c = cv.getContext('2d', { willReadFrequently:true });
+  c.clearRect(0, 0, W, W);
+  c.drawImage($('#dish-img'), 0, 0, W, W);
+  // 얹은 토핑도 같은 자리·기울기로 캔버스에 구워 넣기 (그래서 같이 베어 먹혀요)
+  $$('.topping-img', d).forEach(img => {
+    const i = +img.id.replace('top-', ''); const [x, y, size, rot] = TOPPOS[k][i];
+    const w = W * size / 100, h = w * (img.naturalHeight / img.naturalWidth || 1);
+    c.save(); c.translate(W * x / 100, W * y / 100); c.rotate(rot * Math.PI / 180);
+    c.drawImage(img, -w / 2, -h / 2, w, h); c.restore();
+    img.remove();
+  });
+  cv.hidden = false; $('#dish-img').style.visibility = 'hidden';
+  eatCtx = c;
+}
+function biteAt(k, n){
+  const c = eatCtx, W = c.canvas.width;
+  const [bx, by, br] = BITES[k][n];
+  const cx = W * bx / 100, cy = W * by / 100, R = W * br / 100;
+  // 부스러기 색: 베어 물 자리 주변의 실제 음식 색
+  const colors = [];
+  for (let t = 0; t < 10; t++) {
+    const a = Math.random() * Math.PI * 2, rr = R * (0.3 + Math.random() * 0.6);
+    const px = c.getImageData(Math.round(cx + Math.cos(a) * rr), Math.round(cy + Math.sin(a) * rr), 1, 1).data;
+    if (px[3] > 200 && !(px[0] > 235 && px[1] > 235 && px[2] > 235)) colors.push(`rgb(${px[0]},${px[1]},${px[2]})`);
+  }
+  // 이빨 자국 모양: 큰 원 + 가장자리에 작은 원들 (조금씩 불규칙하게)
+  const bite = new Path2D();
+  bite.arc(cx, cy, R, 0, Math.PI * 2);
+  const teeth = 9, base = Math.random() * Math.PI;
+  for (let t = 0; t < teeth; t++) {
+    const a = base + t * Math.PI * 2 / teeth, dist = R * (0.9 + Math.random() * 0.12), tr = R * (0.2 + Math.random() * 0.06);
+    bite.moveTo(cx + Math.cos(a) * dist + tr, cy + Math.sin(a) * dist);
+    bite.arc(cx + Math.cos(a) * dist, cy + Math.sin(a) * dist, tr, 0, Math.PI * 2);
+  }
+  // 1) 음식 지우기
+  c.save(); c.globalCompositeOperation = 'destination-out'; c.fill(bite, 'nonzero'); c.restore();
+  // 2) 떡볶이·마라탕은 건더기만 먹고 소스·국물은 남아요 → 구멍을 소스 색으로 채움 (호떡은 빈 종이가 보이게)
+  const sauce = SAUCE[k];
+  if (sauce) { c.save(); c.globalCompositeOperation = 'destination-over'; c.fillStyle = sauce; c.fill(bite, 'nonzero'); c.restore(); }
+  crumbs(bx, by, colors.length ? colors : ['#c98a3e', '#e06c5a', '#fbe3cf']);
+}
+function crumbs(bx, by, colors){
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = $('#crumb-fx');
+  for (let t = 0; t < 12; t++) {
+    const p = document.createElement('i');
+    const a = Math.random() * Math.PI * 2, dist = 30 + Math.random() * 60;
+    p.style.left = bx + '%'; p.style.top = by + '%';
+    p.style.background = colors[t % colors.length];
+    p.style.setProperty('--dx', Math.cos(a) * dist + 'px');
+    p.style.setProperty('--dy', (Math.sin(a) * dist * 0.6 + 40 + Math.random() * 40) + 'px');
+    p.style.setProperty('--s', (0.6 + Math.random() * 0.9).toFixed(2));
+    p.style.animationDelay = (Math.random() * 80) + 'ms';
+    box.append(p);
+    setTimeout(() => p.remove(), 900);
+  }
+}
 function sfx(el, text){ el.textContent = text; el.classList.remove('go'); void el.offsetWidth; el.classList.add('go'); }
 function renderStamps(){
   const row = $('#stamps'); row.innerHTML = '';
@@ -1113,6 +974,8 @@ function chooseFood(k){
   dish = { k, tops:new Set(), bites:-1 };
   $('#food-pick').hidden = false; $('#dish').classList.remove('eaten');
   $('#dish-img').src = IMG[k]; $('#dish-img').alt = FOOD[k].name; $('#food-name').textContent = FOOD[k].name;
+  $('#dish-img').style.visibility = ''; $('#dish-canvas').hidden = true; eatCtx = null;
+  $('#dish-empty').src = IMG['empty_' + k];
   $$('.topping-img, .bite-mark', $('#dish')).forEach(x => x.remove());
   $('#steam').classList.remove('off'); $('#toppings').hidden = false;
   $('#eat').textContent = '이대로 먹기'; $('#eat-help').textContent = '토핑을 얹어 봐';
@@ -1146,26 +1009,22 @@ $('#eat').onclick = () => {
   const d = $('#dish');
   if (dish.bites < 0) {             // 주문 끝 → 먹기 시작
     dish.bites = 0; $('#toppings').hidden = true;
-    $('#eat').textContent = `한 입 먹기 (${BITES.length}입 남음)`;
+    startEating(dish.k);
+    $('#eat').textContent = `한 입 먹기 (${BITE_N}입 남음)`;
     $('#eat-help').textContent = '한 입씩 천천히 먹어 봐';
     say('#b-food', P() ? '천천히 드세요. 한 입 한 입 맛있게요.' : '천천히 먹어. 한 입씩 꼭꼭 씹어서!');
     return;
   }
-  const [x, y, size] = BITES[dish.bites];
-  const m = document.createElement('span'); m.className = 'bite-mark';
-  m.style.cssText = `left:${x}%;top:${y}%;width:${size}%;height:${size}%`;
-  d.append(m);
-  // 토핑 스티커도 한 입마다 하나씩 사라짐
-  const tag = $$('.topping-img', d)[0]; if (tag) tag.remove();
+  biteAt(dish.k, dish.bites);
   sfx($('#eat-sfx'), SFX_EAT[dish.bites]);
   d.classList.remove('bite'); void d.offsetWidth; d.classList.add('bite');
   dish.bites++;
-  const left = BITES.length - dish.bites;
+  const left = BITE_N - dish.bites;
   if (left > 0) { $('#eat').textContent = `한 입 먹기 (${left}입 남음)`; return; }
-  // 다 먹음
+  // 다 먹음: 남은 부스러기까지 사라지고 빈 그릇만
   $('#eat').disabled = true; $('#steam').classList.add('off');
   setTimeout(() => {
-    d.classList.add('eaten'); $$('.bite-mark', d).forEach(x => x.remove());
+    d.classList.add('eaten');
     const before = S.temp; S.temp = Math.max(0, S.temp - 1); S.stats.plates++; renderStamps();
     const tops = [...dish.tops];
     face('#food-face','smile');
@@ -1191,7 +1050,7 @@ $('#show-compare').onclick = () => {
   $('#exit-measure').hidden = true; $('#compare').hidden = false;
   $('#num-in').textContent = S.tempIn + '도'; $('#num-out').textContent = out + '도';
   const st = $('#stats'); st.innerHTML = '';
-  [['털어놓기', S.stats.talks + '번'], ['버린 마음', S.stats.dumped + '장'], ['먹은 그릇', S.stats.plates + '개'], ['말 연습', S.stats.practice + '번']].forEach(([k, v]) => {
+  [['털어놓기', S.stats.talks + '번'], ['버린 마음', S.stats.dumped + '장'], ['먹은 그릇', S.stats.plates + '개']].forEach(([k, v]) => {
     const d = document.createElement('div'); d.innerHTML = '<span></span><b></b>';
     $('span', d).textContent = k; $('b', d).textContent = v; st.append(d);
   });
@@ -1221,7 +1080,7 @@ $('#show-card').onclick = () => {
 };
 $('#restart').onclick = resetAll;
 
-/* ───────── 이미지로 저장 (위로 카드 · 4컷 만화) ───────── */
+/* ───────── 이미지로 저장 (위로 카드) ───────── */
 const INK = '#4a2c1d';
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 async function readyFonts(){ try { await Promise.all([document.fonts.load('40px Jua'), document.fonts.load('700 40px Gaegu')]); } catch {} }
@@ -1269,29 +1128,6 @@ async function cardCanvas(){
   c.font = '24px Jua'; c.globalAlpha = .6; c.fillText('토닥토닥 마음 동네', 360, 910); c.globalAlpha = 1;
   return cv;
 }
-async function comicCanvas(){
-  await readyFonts();
-  const cv = document.createElement('canvas'); cv.width = 720; cv.height = 1040; const c = cv.getContext('2d');
-  c.fillStyle = '#1b2444'; c.fillRect(0, 0, 720, 1040);
-  box(c, 24, 24, 672, 980, 30, '#fbf1dc', 8, 12);
-  c.fillStyle = INK; c.textAlign = 'center'; c.font = '40px Jua'; c.fillText('오늘을 4컷으로', 360, 92);
-  const lines = (S.comic && S.comic.lines) || [];
-  const faces = ['listen', 'teary', 'hug', 'smile'];
-  for (let i = 0; i < 4; i++) {
-    const x = 50 + (i % 2) * 320, y = 124 + Math.floor(i / 2) * 430, w = 300, h = 410;
-    box(c, x, y, w, h, 10, '#fff', 6);
-    box(c, x + 10, y + 10, 42, 34, 8, '#f6d365', 3);
-    c.fillStyle = INK; c.font = '24px Jua'; c.textAlign = 'center'; c.fillText(String(i + 1), x + 31, y + 36);
-    c.font = '700 28px Gaegu'; c.textAlign = 'left';
-    const tl = wrap(c, lines[i] || '', w - 40).slice(0, 5);
-    const sh = 24 + tl.length * 34;
-    box(c, x + 14, y + 54, w - 28, sh, 16, '#fbf1dc', 3);
-    c.fillStyle = INK; tl.forEach((l, k) => c.fillText(l, x + 26, y + 54 + 38 + k * 34));
-    const s = 190; drawRounded(c, await loadImg(IMG[faces[i]]), x + (w - s) / 2, y + h - s - 10, s, s, 90);
-  }
-  c.textAlign = 'center'; c.font = '24px Jua'; c.globalAlpha = .6; c.fillText('토닥토닥 마음 동네', 360, 990); c.globalAlpha = 1;
-  return cv;
-}
 async function saveCanvas(cv, filename){
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
   let dl = null;
@@ -1309,11 +1145,10 @@ async function saveCanvas(cv, filename){
 }
 $('#saveview-close').onclick = () => { $('#saveview').hidden = true; };
 $('#save-card').onclick = async () => saveCanvas(await cardCanvas(), '토닥이-위로카드.png');
-$('#save-comic').onclick = async () => saveCanvas(await comicCanvas(), '토닥이-4컷.png');
 function resetAll(){
-  S = fresh(); PR = null; dish = null;
+  S = fresh(); dish = null;
   $$('textarea').forEach(t => t.value = '');
-  $('#chatlog').innerHTML = ''; $('#practice-log').innerHTML = ''; $('#comic').innerHTML = '';
+  $('#chatlog').innerHTML = '';
   tin.value = 5; $('#temp-in-val').textContent = '5';
   startIntro();
 }
