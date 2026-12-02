@@ -135,6 +135,7 @@ input[type=range].temp::-moz-range-thumb{width:28px;height:28px;border-radius:50
 @keyframes sfx{0%{opacity:0;transform:scale(.4) rotate(-12deg)}30%{opacity:1;transform:scale(1.15) rotate(-6deg)}100%{opacity:0;transform:scale(1) translateY(-16px) rotate(-6deg)}}
 
 /* 쓰레기통 */
+#paper-fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:35}
 .can-stage{position:relative;display:flex;justify-content:center;align-items:flex-end;height:170px}
 .can-stage img{height:160px;width:auto;mix-blend-mode:multiply;transform-origin:50% 100%}
 .can-stage img.wobble{animation:wobble .5s}
@@ -150,6 +151,12 @@ input[type=range].temp::-moz-range-thumb{width:28px;height:28px;border-radius:50
 .steam i:nth-child(2){animation-delay:.5s} .steam i:nth-child(3){animation-delay:1s}
 @keyframes steam{0%{opacity:0;transform:translateY(12px) scaleX(1)}40%{opacity:1}100%{opacity:0;transform:translateY(-10px) scaleX(-1)}}
 .steam.off{display:none}
+/* 한 입 조각 · 젓가락 · 오물오물 */
+.morsel,.chop{position:absolute;pointer-events:none;z-index:5}
+.chop{object-fit:contain}
+.portrait.chew>img{animation:chew .2s ease-in-out 3}
+@keyframes chew{50%{transform:scale(1.03,.94) translateY(3px)}}
+#steam{transition:opacity .4s}
 /* 먹을 때 튀는 부스러기 (접시 밖으로도 튀도록 접시 위에 겹친 층) */
 .crumb-fx{position:absolute;top:30px;left:50%;transform:translateX(-50%);width:min(220px,100%);aspect-ratio:1;pointer-events:none;z-index:4}
 .crumb-fx i{position:absolute;width:8px;height:7px;margin:-4px 0 0 -4px;border:1.5px solid rgba(74,44,29,.55);border-radius:45% 55% 50% 40%;
@@ -445,6 +452,7 @@ const IMG = {
   tteokbokki:'assets/food-tteokbokki.webp', malatang:'assets/food-malatang.webp', hotteok:'assets/food-hotteok.webp',
   top_cheese:'assets/top-cheese.webp', top_ramen:'assets/top-ramen.webp', top_mandu:'assets/top-mandu.webp', top_sausage:'assets/top-sausage.webp',
   top_bunmoja:'assets/top-bunmoja.webp', top_sprouts:'assets/top-sprouts.webp', top_quail:'assets/top-quail.webp', top_crab:'assets/top-crab.webp',
+  chopsticks:'assets/chopsticks.webp',
   empty_tteokbokki:'assets/empty-tteokbokki.webp', empty_malatang:'assets/empty-malatang.webp', empty_hotteok:'assets/empty-hotteok.webp',
   top_icecream:'assets/top-icecream.webp', top_strawberry:'assets/top-strawberry.webp', top_cream:'assets/top-cream.webp', top_choco:'assets/top-choco.webp',
   attentive:'assets/todak-attentive.webp', earmuff:'assets/todak-earmuff.webp', chef:'assets/todak-chef.webp', canClosed:'assets/can-closed.webp', canOpen:'assets/can-open.webp',
@@ -829,37 +837,176 @@ function openTrash(){
 function resetPaper(){
   $('#paper-stage').innerHTML = '<div class="paper" id="paper"><textarea id="trash-text" maxlength="1500" aria-label="하고 싶은 말"></textarea></div>';
 }
-$$('[data-dump]').forEach(b => b.onclick = () => {
+/* 종이 애니메이션: 화면 전체를 덮는 투명 캔버스에 '글씨가 적힌 종이'를 직접 그려서
+   구기기(주름진 공 → 포물선으로 쏙), 날리기(종이비행기로 접혀 훨훨), 찢기(들쭉날쭉 4조각 → 팔랑팔랑 통 속으로) */
+const PFX = (() => {
+  const cv = document.createElement('canvas'); cv.id = 'paper-fx'; cv.setAttribute('aria-hidden', 'true');
+  document.body.append(cv);
+  const c = cv.getContext('2d');
+  const fit = () => { const d = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * d; cv.height = innerHeight * d; c.setTransform(d, 0, 0, d, 0, 0); };
+  addEventListener('resize', fit); fit();
+  return { c, clear: () => c.clearRect(0, 0, innerWidth, innerHeight), fit };
+})();
+const easeIO = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const easeIn = t => t * t * t;
+const lerp = (a, b, t) => a + (b - a) * t;
+const rnd = (a, b) => a + Math.random() * (b - a);
+function runFx(dur, frame){
+  return new Promise(done => {
+    const t0 = performance.now();
+    const step = now => { const t = Math.min(1, (now - t0) / dur); PFX.clear(); frame(t); if (t < 1) requestAnimationFrame(step); else { PFX.clear(); done(); } };
+    requestAnimationFrame(step);
+  });
+}
+// 종이 그림: 줄 노트 + 손글씨 + 진갈색 테두리
+function paperTexture(text, w, h){
+  const t = document.createElement('canvas'); t.width = w * 2; t.height = h * 2;
+  const x = t.getContext('2d'); x.scale(2, 2);
+  x.fillStyle = '#fffaf0'; x.fillRect(0, 0, w, h);
+  x.strokeStyle = 'rgba(110,150,200,.35)'; x.lineWidth = 1;
+  for (let y = 34; y < h - 4; y += 26) { x.beginPath(); x.moveTo(8, y); x.lineTo(w - 8, y); x.stroke(); }
+  x.fillStyle = '#4a2c1d'; x.font = '700 19px Gaegu, Jua, sans-serif';
+  wrap(x, text, w - 28).slice(0, Math.max(1, Math.floor((h - 10) / 26))).forEach((l, i) => x.fillText(l, 14, 29 + i * 26));
+  return t;
+}
+// 다각형(종이 좌표) 모양으로 종이 그림을 잘라 그리기
+// (x, y)에 (px, py)를 맞추고, 그 점을 중심으로 rot 회전·s 배율
+function drawPiece(c, tex, w, h, poly, x, y, rot, s, shade = 0, creases = null, px0 = 0, py0 = 0){
+  c.save(); c.translate(x, y); c.rotate(rot); c.scale(s, s); c.translate(-px0, -py0);
+  c.beginPath(); poly.forEach(([px, py], i) => i ? c.lineTo(px, py) : c.moveTo(px, py)); c.closePath();
+  c.save(); c.clip(); c.drawImage(tex, 0, 0, w, h);
+  if (shade) { c.fillStyle = `rgba(74,44,29,${shade})`; c.fillRect(0, 0, w, h); }
+  if (creases) { c.strokeStyle = 'rgba(74,44,29,.45)'; c.lineWidth = 1.4 / s; creases.forEach(([a, b, d, e]) => { c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); }); }
+  c.restore();
+  c.strokeStyle = '#4a2c1d'; c.lineWidth = 2.5 / s; c.lineJoin = 'round'; c.stroke();
+  c.restore();
+}
+// 들쭉날쭉한 찢긴 선
+function jag(x0, y0, x1, y1, amp){
+  const n = Math.max(4, Math.round(Math.hypot(x1 - x0, y1 - y0) / 11)), pts = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, o = (i === 0 || i === n) ? 0 : rnd(-amp, amp);
+    pts.push([lerp(x0, x1, t) + (y0 === y1 ? 0 : o), lerp(y0, y1, t) + (x0 === x1 ? 0 : o)]);
+  }
+  return pts;
+}
+
+async function animateCrumple(tex, w, h, from, mouth, onOpen){
+  const cx = w / 2, cy = h / 2, N = 22, R = Math.min(w, h) * 0.46;
+  const rect = [];
+  for (let i = 0; i < N; i++) {                       // 사각형 둘레 위의 점들
+    const p = i / N * 2 * (w + h);
+    rect.push(p < w ? [p, 0] : p < w + h ? [w, p - w] : p < 2 * w + h ? [w - (p - w - h), h] : [0, h - (p - 2 * w - h)]);
+  }
+  const ball = rect.map(([px, py]) => { const a = Math.atan2(py - cy, px - cx), r = R * rnd(.78, 1.12); return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
+  const creases = Array.from({ length: 9 }, () => { const a = rnd(0, 7), b = rnd(0, 7), r1 = rnd(.1, .9) * R, r2 = rnd(.2, 1) * R;
+    return [cx + Math.cos(a) * r1, cy + Math.sin(a) * r1, cx + Math.cos(b) * r2, cy + Math.sin(b) * r2]; });
+  const x0 = from.left + cx, y0 = from.top + cy;
+  let opened = false;
+  await runFx(1500, t => {
+    if (t < .42) {                                     // 구겨지기: 가장자리가 안으로 말리며 작아짐
+      const k = easeIO(t / .42);
+      const poly = rect.map((p, i) => [lerp(p[0], ball[i][0], k), lerp(p[1], ball[i][1], k)]);
+      drawPiece(PFX.c, tex, w, h, poly, x0, y0, Math.sin(k * 6) * .04, 1 - .25 * k, .1 * k, creases.slice(0, Math.ceil(k * creases.length)), cx, cy);
+    } else {                                           // 던지기: 포물선 + 회전, 통 입구로 쏙
+      if (!opened) { opened = true; onOpen(); }
+      const u = (t - .42) / .58, e = easeIO(u);
+      const x = lerp(x0, mouth.x, e), y = lerp(y0, mouth.y, e) - 140 * 4 * u * (1 - u);
+      PFX.c.globalAlpha = u > .9 ? (1 - u) / .1 : 1;
+      drawPiece(PFX.c, tex, w, h, ball, x, y, u * 9, .75 * (1 - .45 * u), .12, creases, cx, cy);
+      PFX.c.globalAlpha = 1;
+    }
+  });
+}
+async function animatePlane(tex, w, h, from){
+  const cx = w / 2, cy = h / 2, L = Math.min(w * .7, 240);
+  const rect = [[0, 0], [w / 2, 0], [w, 0], [w, h], [w / 2, h], [0, h]];
+  const plane = [[cx - L / 2, cy - L * .32], [cx - L * .08, cy - L * .05], [cx + L / 2, cy], [cx + L / 2, cy + 1], [cx - L * .08, cy + L * .1], [cx - L / 2, cy + L * .2]];
+  const x0 = from.left, y0 = from.top;
+  await runFx(1800, t => {
+    const c = PFX.c;
+    if (t < .35) {                                     // 접기
+      const k = easeIO(t / .35);
+      drawPiece(c, tex, w, h, rect.map((p, i) => [lerp(p[0], plane[i][0], k), lerp(p[1], plane[i][1], k)]), x0, y0, 0, 1, .06 * k);
+    } else {                                           // 날기: 흔들흔들 오른쪽 위로, 화면 밖으로
+      const u = easeIn((t - .35) / .65 * .9 + .1);
+      const dx = u * (innerWidth * .95), dy = -u * innerHeight * .6 + Math.sin(u * Math.PI * 3) * 26;
+      const s = 1 - .35 * u, r = -.35 + Math.sin(u * 9) * .12;
+      drawPiece(c, tex, w, h, plane, x0 + cx + dx, y0 + cy + dy, r, s, .06, [[cx - L / 2, cy + L * .02, cx + L / 2, cy]], cx, cy);  // 가운데 접힌 선 포함
+    }
+  });
+}
+async function animateTear(tex, w, h, from, mouth, onOpen){
+  const cx = w / 2, cy = h / 2;
+  const V = jag(cx, 0, cx, h, 7), H = jag(0, cy, w, cy, 6);
+  const vi = V.findIndex(p => p[1] >= cy), hi = H.findIndex(p => p[0] >= cx);
+  V.splice(vi, 0, [cx, cy]); H.splice(hi, 0, [cx, cy]);
+  const Vt = V.slice(0, vi + 1), Vb = V.slice(vi), Hl = H.slice(0, hi + 1), Hr = H.slice(hi);
+  // 네 조각: 세로 찢긴 선(Vt 위쪽, Vb 아래쪽)과 가로 찢긴 선(Hl 왼쪽, Hr 오른쪽)으로 나눔
+  const rev = a => [...a].reverse();
+  const pieces = [
+    { poly:[[0, 0], ...Vt, ...rev(Hl)], sx:-1, sy:-1 },          // 왼쪽 위
+    { poly:[[w, 0], [w, cy], ...rev(Hr), ...rev(Vt)], sx:1, sy:-1 }, // 오른쪽 위
+    { poly:[...Hl, ...Vb, [0, h]], sx:-1, sy:1 },                // 왼쪽 아래
+    { poly:[...Hr, [w, h], ...rev(Vb)], sx:1, sy:1 },            // 오른쪽 아래
+  ];
+  pieces.forEach((p, i) => { p.delay = i * .07 + rnd(0, .05); p.rot0 = rnd(-.15, .15); p.ph = rnd(0, 6); });
+  const x0 = from.left, y0 = from.top;
+  let opened = false;
+  await runFx(2000, t => {
+    pieces.forEach(p => {
+      let x = x0, y = y0, rot = 0, s = 1, a = 1;
+      const pcx = p.sx < 0 ? cx * .5 : cx * 1.5, pcy = p.sy < 0 ? cy * .5 : cy * 1.5;   // 조각 중심
+      if (t < .25) { const k = easeOut(t / .25); x += p.sx * 12 * k; rot = p.sx * .05 * k; }              // 세로로 찌익
+      else if (t < .42) { const k = easeOut((t - .25) / .17); x += p.sx * 12; y += p.sy * 10 * k; rot = p.sx * .05 + p.sy * p.sx * .04 * k; } // 가로로 한 번 더
+      else {                                                                                                // 팔랑팔랑 통 속으로
+        if (!opened) { opened = true; onOpen(); }
+        const u = Math.max(0, Math.min(1, ((t - .42) / .58 - p.delay) / (1 - p.delay)));
+        const sxp = x0 + pcx + p.sx * 12, syp = y0 + pcy + p.sy * 10;
+        const fx = lerp(sxp, mouth.x, easeIO(u)) + Math.sin(u * Math.PI * 3 + p.ph) * 26 * (1 - u);
+        const fy = lerp(syp, mouth.y, easeIn(u) * .7 + u * .3);
+        rot = p.sx * .05 + p.rot0 + Math.sin(u * 8 + p.ph) * .5 * (1 - u * .5);
+        s = 1 - .55 * u; a = u > .9 ? (1 - u) / .1 : 1;
+        PFX.c.globalAlpha = a;
+        PFX.c.save(); PFX.c.translate(fx, fy); PFX.c.rotate(rot); PFX.c.scale(s, s); PFX.c.translate(-pcx, -pcy);
+        drawPiece(PFX.c, tex, w, h, p.poly, 0, 0, 0, 1);
+        PFX.c.restore(); PFX.c.globalAlpha = 1;
+        return;
+      }
+      PFX.c.save(); PFX.c.translate(x + pcx, y + pcy); PFX.c.rotate(rot); PFX.c.translate(-pcx, -pcy);
+      drawPiece(PFX.c, tex, w, h, p.poly, 0, 0, 0, 1);
+      PFX.c.restore();
+    });
+  });
+}
+
+$$('[data-dump]').forEach(b => b.onclick = async () => {
   const ta = $('#trash-text'); const t = ta ? ta.value.trim() : '';
   if (!t) { say('#b-trash', P() ? '먼저 하고 싶은 말을 써 주세요.' : '먼저 하고 싶은 말을 써 봐.'); return; }
   if (guard(t)) return;
-  const kind = b.dataset.dump; const stage = $('#paper-stage');
-  const can = $('#can');
+  const kind = b.dataset.dump, can = $('#can'), paper = $('#paper');
   $$('[data-dump]').forEach(x => x.disabled = true);
-  // 종이 → 쓰레기통 입구까지 거리
-  const from = stage.getBoundingClientRect(), to = can.getBoundingClientRect();
-  const dx = (to.left + to.width/2) - (from.left + from.width/2), dy = (to.top + to.height*.25) - (from.top + from.height/2);
-  if (kind !== 'fly') { can.src = IMG.canOpen; sfx($('#can-sfx'), kind === 'tear' ? '찌익!' : '꾸깃꾸깃'); }
-  else sfx($('#can-sfx'), '슝~');
-  if (kind === 'tear') {
-    stage.innerHTML = '<div class="tear-wrap"><div class="tear-half l"></div><div class="tear-half r"></div></div>';
-    $$('.tear-half', stage).forEach(h => h.textContent = t);
-    const w = $('.tear-wrap', stage); w.style.setProperty('--dx', dx + 'px'); w.style.setProperty('--dy', dy + 'px');
-    setTimeout(() => w.classList.add('go'), 250);
-  } else {
-    const p = $('#paper'); ta.readOnly = true;
-    p.style.setProperty('--dx', dx + 'px'); p.style.setProperty('--dy', dy + 'px');
-    requestAnimationFrame(() => p.classList.add(kind));
+  const from = ta.getBoundingClientRect(), cr = can.getBoundingClientRect();
+  const mouth = { x: cr.left + cr.width / 2, y: cr.top + cr.height * .22 };
+  const w = Math.round(from.width), h = Math.round(from.height);
+  const tex = paperTexture(t, w, h);
+  ta.value = ''; paper.style.visibility = 'hidden';          // 화면의 글은 바로 지우고, 그림 속 종이만 움직여요
+  const open = () => { can.src = IMG.canOpen; };
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  sfx($('#can-sfx'), { crumple:'꾸깃꾸깃', fly:'슝~', tear:'찌익!' }[kind]);
+  if (!still) {
+    if (kind === 'crumple') await animateCrumple(tex, w, h, from, mouth, open);
+    else if (kind === 'fly') await animatePlane(tex, w, h, from);
+    else await animateTear(tex, w, h, from, mouth, () => { open(); sfx($('#can-sfx'), '박박!'); });
   }
-  setTimeout(() => {
-    if (kind !== 'fly') { can.src = IMG.canClosed; can.classList.remove('wobble'); void can.offsetWidth; can.classList.add('wobble'); sfx($('#can-sfx'), '쏙!'); }
-    resetPaper(); $$('[data-dump]').forEach(x => x.disabled = false);
-    $('#trash-text').placeholder = P() ? '더 버릴 게 있으면 또 써 주세요.' : '더 버릴 거 있으면 또 써.';
-    const msg = { crumple:'꾸깃꾸깃, 쏙!', fly:'훨훨 날아가 버렸다!', tear:'찌익, 박박, 쏙!' }[kind];
-    say('#b-trash', msg + (P() ? ' 방금 쓴 말은 어디에도 남지 않았어요.' : ' 방금 쓴 말은 어디에도 안 남았어.'));
-    S.stats.dumped++;
-    $('#can-count').textContent = `버린 마음 ${S.stats.dumped}장`;
-  }, kind === 'tear' ? 1350 : 1100);
+  if (kind !== 'fly') { can.src = IMG.canClosed; can.classList.remove('wobble'); void can.offsetWidth; can.classList.add('wobble'); sfx($('#can-sfx'), '쏙!'); }
+  resetPaper(); $$('[data-dump]').forEach(x => x.disabled = false);
+  $('#trash-text').placeholder = P() ? '더 버릴 게 있으면 또 써 주세요.' : '더 버릴 거 있으면 또 써.';
+  const msg = { crumple:'꾸깃꾸깃, 쏙!', fly:'훨훨 날아가 버렸다!', tear:'찌익, 박박, 쏙!' }[kind];
+  say('#b-trash', msg + (P() ? ' 방금 쓴 말은 어디에도 남지 않았어요.' : ' 방금 쓴 말은 어디에도 안 남았어.'));
+  S.stats.dumped++;
+  $('#can-count').textContent = `버린 마음 ${S.stats.dumped}장`;
 });
 
 /* ───────── 3. 회전식당 ───────── */
@@ -926,12 +1073,52 @@ function biteAt(k, n){
     bite.moveTo(cx + Math.cos(a) * dist + tr, cy + Math.sin(a) * dist);
     bite.arc(cx + Math.cos(a) * dist, cy + Math.sin(a) * dist, tr, 0, Math.PI * 2);
   }
+  // 0) 집어 올릴 '한 입 조각': 지우기 전에 그 자리 그림을 이빨 자국 모양대로 떼어 둠
+  const box = Math.ceil(R * 2.5), ox = cx - box / 2, oy = cy - box / 2;
+  const morsel = document.createElement('canvas'); morsel.width = morsel.height = box;
+  const mc = morsel.getContext('2d');
+  mc.drawImage(c.canvas, ox, oy, box, box, 0, 0, box, box);
+  mc.globalCompositeOperation = 'destination-in'; mc.translate(-ox, -oy); mc.fill(bite, 'nonzero');
   // 1) 음식 지우기
   c.save(); c.globalCompositeOperation = 'destination-out'; c.fill(bite, 'nonzero'); c.restore();
-  // 2) 떡볶이·마라탕은 건더기만 먹고 소스·국물은 남아요 → 구멍을 소스 색으로 채움 (호떡은 빈 종이가 보이게)
+  // 2) 떡볶이·마라탕은 건더기만 먹고 소스·국물은 남아요 → 구멍을 소스 색으로 채우고, 가장자리는 소스가 고인 듯 진하게
   const sauce = SAUCE[k];
-  if (sauce) { c.save(); c.globalCompositeOperation = 'destination-over'; c.fillStyle = sauce; c.fill(bite, 'nonzero'); c.restore(); }
+  if (sauce) {
+    c.save(); c.globalCompositeOperation = 'destination-over'; c.fillStyle = sauce; c.fill(bite, 'nonzero'); c.restore();
+    const g = c.createRadialGradient(cx, cy, R * .45, cx, cy, R * 1.15);
+    g.addColorStop(0, 'rgba(120,30,20,0)'); g.addColorStop(1, 'rgba(120,30,20,.32)');
+    c.save(); c.fillStyle = g; c.fill(bite, 'nonzero'); c.restore();
+  }
+  liftMorsel(k, morsel, bx, by, box / W);
   crumbs(bx, by, colors.length ? colors : ['#c98a3e', '#e06c5a', '#fbe3cf']);
+}
+// 한 입 조각을 젓가락으로 집어 올리기 (호떡은 손으로 떼어 먹듯 조각만 올라감)
+function liftMorsel(k, morsel, bx, by, frac){
+  const wrap = $('.dish-wrap'), dr = $('#dish').getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+  const size = dr.width * frac;
+  const px = dr.left - wr.left + dr.width * bx / 100, py = dr.top - wr.top + dr.height * by / 100;
+  morsel.className = 'morsel';
+  morsel.style.cssText = `width:${size}px;height:${size}px;left:${px - size / 2}px;top:${py - size / 2}px`;
+  wrap.append(morsel);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still) { morsel.remove(); return; }
+  const up = [{ transform:'translate(0,0) scale(1) rotate(0)', opacity:1 },
+              { transform:'translate(0,-6px) scale(1.04) rotate(-3deg)', opacity:1, offset:.35 },
+              { transform:`translate(${k === 'hotteok' ? -10 : 18}px,-${dr.height * .55}px) scale(.7) rotate(${k === 'hotteok' ? -18 : 8}deg)`, opacity:0 }];
+  const timing = { duration:780, delay:k === 'hotteok' ? 0 : 230, easing:'cubic-bezier(.4,.1,.6,1)', fill:'both' };
+  morsel.animate(up, timing).onfinish = () => morsel.remove();
+  if (k === 'hotteok') return;
+  // 젓가락: 오른쪽 위에서 들어와 끝이 한 입 자리에 닿고, 조각과 함께 들려 올라감
+  const chop = document.createElement('img'); chop.className = 'chop'; chop.alt = ''; chop.src = IMG.chopsticks;
+  const cs = dr.width * .62;
+  chop.style.cssText = `width:${cs}px;height:${cs}px;left:${px - cs * .08}px;top:${py - cs * .9}px`;
+  wrap.append(chop);
+  chop.animate([
+    { transform:'translate(70px,-70px) rotate(6deg)', opacity:0 },
+    { transform:'translate(0,0) rotate(0)', opacity:1, offset:.22 },
+    { transform:'translate(0,2px) rotate(-2deg)', opacity:1, offset:.34 },
+    { transform:`translate(18px,-${dr.height * .55}px) rotate(-6deg)`, opacity:0 },
+  ], { duration:1010, easing:'ease-in-out', fill:'both' }).onfinish = () => chop.remove();
 }
 function crumbs(bx, by, colors){
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -977,7 +1164,7 @@ function chooseFood(k){
   $('#dish-img').style.visibility = ''; $('#dish-canvas').hidden = true; eatCtx = null;
   $('#dish-empty').src = IMG['empty_' + k];
   $$('.topping-img, .bite-mark', $('#dish')).forEach(x => x.remove());
-  $('#steam').classList.remove('off'); $('#toppings').hidden = false;
+  $('#steam').classList.remove('off'); $('#steam').style.opacity = ''; $('#toppings').hidden = false;
   $('#eat').textContent = '이대로 먹기'; $('#eat-help').textContent = '토핑을 얹어 봐';
   face('#food-face','chef');
   const box = $('#toppings'); box.innerHTML = '';
@@ -1018,7 +1205,9 @@ $('#eat').onclick = () => {
   biteAt(dish.k, dish.bites);
   sfx($('#eat-sfx'), SFX_EAT[dish.bites]);
   d.classList.remove('bite'); void d.offsetWidth; d.classList.add('bite');
+  const chef = $('#food-face').parentElement; chef.classList.remove('chew'); void chef.offsetWidth; chef.classList.add('chew');   // 오물오물
   dish.bites++;
+  $('#steam').style.opacity = String(Math.max(0, 1 - dish.bites / BITE_N));                                                       // 먹을수록 김이 줄어듦
   const left = BITE_N - dish.bites;
   if (left > 0) { $('#eat').textContent = `한 입 먹기 (${left}입 남음)`; return; }
   // 다 먹음: 남은 부스러기까지 사라지고 빈 그릇만
